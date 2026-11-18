@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "cdel - ChatGPT Purger",
+  "version": "0.1.0",
+  "description": "Bulk select and delete AI chats safely.",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+console.log("[cdel] Content script injected on:", window.location.hostname);
