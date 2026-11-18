@@ -1,0 +1,12 @@
+body.cdel-active [data-cdel-item="true"]:hover {
+  outline: 1px dashed #f87171 !important;
+  outline-offset: -1px !important;
+  cursor: crosshair !important;
+}
+
+[data-cdel-selected="true"] {
+  outline: 2px solid #ef4444 !important;
+  outline-offset: -2px !important;
+  background-color: rgba(239, 68, 68, 0.2) !important;
+  border-radius: 6px !important;
+}
