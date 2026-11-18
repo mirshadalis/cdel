@@ -10,3 +10,62 @@ body.cdel-active [data-cdel-item="true"]:hover {
   background-color: rgba(239, 68, 68, 0.2) !important;
   border-radius: 6px !important;
 }
+
+/* Floating Toolbar */
+#cdel-toolbar {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 999999;
+  background: #18181b;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 270px;
+}
+
+#cdel-toolbar .cdel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#cdel-toolbar .cdel-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#cdel-toolbar button {
+  padding: 7px 11px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #fff;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+#cdel-toolbar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#cdel-toolbar .cdel-btn-danger { background: #ef4444; }
+#cdel-toolbar .cdel-btn-danger:hover:not(:disabled) { background: #dc2626; }
+#cdel-toolbar .cdel-btn-secondary { background: #3f3f46; }
+#cdel-toolbar .cdel-btn-secondary:hover:not(:disabled) { background: #52525b; }
+
+#cdel-status {
+  font-size: 12px;
+  color: #a1a1aa;
+}
