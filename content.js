@@ -177,7 +177,7 @@
 
   // --- Sequential Rate-Limited Queue ---
   async function runPurgeQueue() {
-    const queue = Array.from(selectedHrefs.entries()); // [[href, title], ...]
+    const queue = Array.from(selectedHrefs.entries());
     if (queue.length === 0) return;
 
     isPurging = true;
@@ -245,21 +245,128 @@
     );
   }
 
-  // --- Toolbar UI ---
+  // --- Toolbar UI, Drag & Bottom Player Dock ---
+  const PREF_KEY = "cdel_toolbar_prefs";
+
+  function loadToolbarPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function saveToolbarPrefs(patch) {
+    try {
+      const current = loadToolbarPrefs();
+      localStorage.setItem(PREF_KEY, JSON.stringify({ ...current, ...patch }));
+    } catch {}
+  }
+
+  function applyDockedMode(bar, docked) {
+    const dockBtn = bar.querySelector("#cdel-dock-btn");
+    if (docked) {
+      bar.classList.add("cdel-docked-bottom");
+      bar.style.left = "";
+      bar.style.top = "";
+      bar.style.right = "";
+      bar.style.bottom = "";
+      if (dockBtn) dockBtn.textContent = "Float";
+    } else {
+      bar.classList.remove("cdel-docked-bottom");
+      const prefs = loadToolbarPrefs();
+      if (typeof prefs.left === "number" && typeof prefs.top === "number") {
+        const maxLeft = Math.max(8, window.innerWidth - bar.offsetWidth - 8);
+        const maxTop = Math.max(8, window.innerHeight - bar.offsetHeight - 8);
+        bar.style.left = `${Math.min(Math.max(8, prefs.left), maxLeft)}px`;
+        bar.style.top = `${Math.min(Math.max(8, prefs.top), maxTop)}px`;
+        bar.style.right = "auto";
+        bar.style.bottom = "auto";
+      }
+      if (dockBtn) dockBtn.textContent = "Dock";
+    }
+  }
+
+  function setupToolbarDragAndDock(bar) {
+    const header = bar.querySelector(".cdel-header");
+    const dockBtn = bar.querySelector("#cdel-dock-btn");
+
+    const prefs = loadToolbarPrefs();
+    applyDockedMode(bar, Boolean(prefs.docked));
+
+    dockBtn.addEventListener("click", () => {
+      const nextDocked = !bar.classList.contains("cdel-docked-bottom");
+      saveToolbarPrefs({ docked: nextDocked });
+      applyDockedMode(bar, nextDocked);
+    });
+
+    let dragging = false;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    header.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+
+      const rect = bar.getBoundingClientRect();
+      if (bar.classList.contains("cdel-docked-bottom")) {
+        bar.classList.remove("cdel-docked-bottom");
+        dockBtn.textContent = "Dock";
+        saveToolbarPrefs({ docked: false });
+      }
+
+      bar.style.left = `${rect.left}px`;
+      bar.style.top = `${rect.top}px`;
+      bar.style.right = "auto";
+      bar.style.bottom = "auto";
+
+      dragging = true;
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+      header.setPointerCapture(e.pointerId);
+    });
+
+    header.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const maxLeft = Math.max(8, window.innerWidth - bar.offsetWidth - 8);
+      const maxTop = Math.max(8, window.innerHeight - bar.offsetHeight - 8);
+      const left = Math.min(Math.max(8, e.clientX - offsetX), maxLeft);
+      const top = Math.min(Math.max(8, e.clientY - offsetY), maxTop);
+
+      bar.style.left = `${left}px`;
+      bar.style.top = `${top}px`;
+    });
+
+    header.addEventListener("pointerup", (e) => {
+      if (!dragging) return;
+      dragging = false;
+      header.releasePointerCapture(e.pointerId);
+      saveToolbarPrefs({
+        docked: false,
+        left: parseInt(bar.style.left, 10),
+        top: parseInt(bar.style.top, 10)
+      });
+    });
+  }
+
   function createToolbar() {
     if (document.getElementById("cdel-toolbar")) return;
 
     const bar = document.createElement("div");
     bar.id = "cdel-toolbar";
     bar.innerHTML = `
-      <div class="cdel-header">
-        <span>cdel • ChatGPT</span>
-        <button id="cdel-exit-btn" class="cdel-btn-secondary">Exit</button>
-      </div>
-      <div class="cdel-controls">
-        <button id="cdel-select-all-btn" class="cdel-btn-secondary">Select Visible</button>
-        <button id="cdel-clear-btn" class="cdel-btn-secondary" disabled>Clear</button>
-        <button id="cdel-delete-btn" class="cdel-btn-danger" disabled>Delete (0)</button>
+      <div class="cdel-main-row">
+        <div class="cdel-header" title="Drag to move">
+          <span class="cdel-title"><span class="cdel-grip">⋮⋮</span> cdel • ChatGPT</span>
+          <div class="cdel-header-actions">
+            <button id="cdel-dock-btn" class="cdel-btn-ghost" title="Toggle bottom player bar">Dock</button>
+            <button id="cdel-exit-btn" class="cdel-btn-ghost">Exit</button>
+          </div>
+        </div>
+        <div class="cdel-controls">
+          <button id="cdel-select-all-btn" class="cdel-btn-secondary">Select Visible</button>
+          <button id="cdel-clear-btn" class="cdel-btn-secondary" disabled>Clear</button>
+          <button id="cdel-delete-btn" class="cdel-btn-danger" disabled>Delete (0)</button>
+        </div>
       </div>
       <div id="cdel-progress-wrap">
         <div class="cdel-progress-meta">
@@ -274,6 +381,7 @@
     `;
 
     document.body.appendChild(bar);
+    setupToolbarDragAndDock(bar);
 
     document.getElementById("cdel-exit-btn").addEventListener("click", () => {
       if (isPurging) abortPurge = true;
@@ -362,7 +470,6 @@
         const row = openPill.closest('[data-cdel-row="true"]');
         const chatEl = row?.querySelector('a[href^="/c/"]');
         if (chatEl) {
-          // Synthetic click (!isTrusted) bypasses our blocker and triggers ChatGPT's SPA router
           chatEl.click();
         }
         return;

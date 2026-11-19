@@ -1,5 +1,5 @@
 body.cdel-active [data-cdel-item="true"]:hover {
-  outline: 1px dashed #f87171 !important;
+  outline: 1px dashed rgba(248, 113, 113, 0.75) !important;
   outline-offset: -1px !important;
   cursor: crosshair !important;
 }
@@ -7,106 +7,8 @@ body.cdel-active [data-cdel-item="true"]:hover {
 [data-cdel-selected="true"] {
   outline: 2px solid #ef4444 !important;
   outline-offset: -2px !important;
-  background-color: rgba(239, 68, 68, 0.2) !important;
-  border-radius: 6px !important;
-}
-
-/* Floating Toolbar */
-#cdel-toolbar {
-  position: fixed !important;
-  bottom: 24px !important;
-  right: 24px !important;
-  z-index: 999999 !important;
-  background: #18181b;
-  color: #f4f4f5;
-  border: 1px solid #3f3f46;
-  border-radius: 12px;
-  padding: 14px 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-  font-family: system-ui, -apple-system, sans-serif;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 270px;
-}
-
-#cdel-toolbar .cdel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-#cdel-toolbar .cdel-controls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-#cdel-toolbar button {
-  padding: 7px 11px;
-  border: none;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  color: #fff;
-  transition: opacity 0.15s, background-color 0.15s;
-}
-
-#cdel-toolbar button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-#cdel-toolbar .cdel-btn-danger { background: #ef4444; }
-#cdel-toolbar .cdel-btn-danger:hover:not(:disabled) { background: #dc2626; }
-#cdel-toolbar .cdel-btn-secondary { background: #3f3f46; }
-#cdel-toolbar .cdel-btn-secondary:hover:not(:disabled) { background: #52525b; }
-
-#cdel-status {
-  font-size: 12px;
-  color: #a1a1aa;
-}
-
-/* Progress Bar */
-#cdel-progress-wrap {
-  display: none;
-  flex-direction: column;
-  gap: 5px;
-}
-
-#cdel-progress-wrap.visible {
-  display: flex;
-}
-
-.cdel-progress-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #d4d4d8;
-  font-variant-numeric: tabular-nums;
-}
-
-.cdel-progress-track {
-  width: 100%;
-  height: 7px;
-  background: #27272a;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-#cdel-progress-fill {
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ef4444, #f97316);
-  transition: width 0.3s ease, background 0.3s ease;
-}
-
-#cdel-progress-fill.done {
-  background: linear-gradient(90deg, #22c55e, #4ade80);
+  background-color: rgba(239, 68, 68, 0.16) !important;
+  border-radius: 8px !important;
 }
 
 /* Hover "Open" preview pill inside chat rows */
@@ -143,4 +45,180 @@ body.cdel-active [data-cdel-item="true"]:hover {
 .cdel-open-pill:hover {
   background: #3f3f46 !important;
   border-color: #a1a1aa !important;
+}
+
+/* Floating Toolbar (ChatGPT-native frosted dark theme) */
+#cdel-toolbar {
+  position: fixed !important;
+  bottom: 24px;
+  right: 24px;
+  z-index: 999999 !important;
+  background: rgba(33, 33, 33, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #ececec;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 280px;
+  max-width: 340px;
+  user-select: none;
+}
+
+/* Bottom "Player" Dock Mode */
+#cdel-toolbar.cdel-docked-bottom {
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: 18px !important;
+  transform: translateX(-50%) !important;
+  min-width: min(640px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  border-radius: 20px;
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+#cdel-toolbar.cdel-docked-bottom .cdel-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+#cdel-toolbar .cdel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d4d4d8;
+  cursor: grab;
+}
+
+#cdel-toolbar .cdel-header:active {
+  cursor: grabbing;
+}
+
+#cdel-toolbar .cdel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#cdel-toolbar .cdel-grip {
+  color: #71717a;
+  font-size: 13px;
+  letter-spacing: -1px;
+}
+
+#cdel-toolbar .cdel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#cdel-toolbar .cdel-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#cdel-toolbar button {
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  color: #f4f4f5;
+  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#cdel-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#cdel-toolbar .cdel-btn-danger {
+  background: #ef4444;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+#cdel-toolbar .cdel-btn-danger:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+#cdel-toolbar .cdel-btn-secondary {
+  background: #2f2f2f;
+}
+#cdel-toolbar .cdel-btn-secondary:hover:not(:disabled) {
+  background: #3f3f46;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+#cdel-toolbar .cdel-btn-ghost {
+  background: transparent;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: #a1a1aa;
+}
+#cdel-toolbar .cdel-btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+}
+
+#cdel-status {
+  font-size: 11.5px;
+  color: #a1a1aa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Progress Bar */
+#cdel-progress-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#cdel-progress-wrap.visible {
+  display: flex;
+}
+
+.cdel-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #d4d4d8;
+  font-variant-numeric: tabular-nums;
+}
+
+.cdel-progress-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+#cdel-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+#cdel-progress-fill.done {
+  background: linear-gradient(90deg, #10b981, #34d399);
 }
