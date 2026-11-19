@@ -108,3 +108,39 @@ body.cdel-active [data-cdel-item="true"]:hover {
 #cdel-progress-fill.done {
   background: linear-gradient(90deg, #22c55e, #4ade80);
 }
+
+/* Hover "Open" preview pill inside chat rows */
+[data-cdel-row="true"] {
+  position: relative !important;
+}
+
+.cdel-open-pill {
+  position: absolute !important;
+  right: 8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  z-index: 30 !important;
+  pointer-events: auto !important;
+  opacity: 0;
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: #f4f4f5 !important;
+  background: #27272a !important;
+  border: 1px solid #52525b !important;
+  border-radius: 999px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  transition: opacity 0.12s ease, background-color 0.12s ease !important;
+}
+
+[data-cdel-row="true"]:hover .cdel-open-pill,
+.cdel-open-pill:focus-visible {
+  opacity: 1 !important;
+}
+
+.cdel-open-pill:hover {
+  background: #3f3f46 !important;
+  border-color: #a1a1aa !important;
+}

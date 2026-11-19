@@ -2,7 +2,9 @@
   let deleteMode = false;
   let isPurging = false;
   let abortPurge = false;
-  const selectedChats = new Set();
+
+  // Map<href, title> so selections survive React sidebar re-renders when previewing chats
+  const selectedHrefs = new Map();
 
   // --- Helpers ---
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -35,24 +37,76 @@
     return Array.from(document.querySelectorAll('nav a[href^="/c/"]'));
   }
 
-  function tagChatItems() {
+  function getChatRow(chatEl) {
+    return (
+      chatEl.closest('[role="group"][data-sidebar-cycle-item]') ||
+      chatEl.closest('[data-sidebar-archive-chatgpt-id]') ||
+      chatEl.closest('[role="group"]') ||
+      chatEl.closest("li") ||
+      chatEl.parentElement
+    );
+  }
+
+  function findChatByHref(href) {
+    return getChatItems().find((el) => el.getAttribute("href") === href) || null;
+  }
+
+  // Tag items, sync selected highlights, and inject hover "Open" pills
+  function syncSidebarUI() {
     if (!deleteMode) return;
-    getChatItems().forEach((el) => el.setAttribute("data-cdel-item", "true"));
+
+    getChatItems().forEach((chatEl) => {
+      const href = chatEl.getAttribute("href");
+      if (chatEl.getAttribute("data-cdel-item") !== "true") {
+        chatEl.setAttribute("data-cdel-item", "true");
+      }
+
+      if (href && selectedHrefs.has(href)) {
+        if (chatEl.getAttribute("data-cdel-selected") !== "true") {
+          chatEl.setAttribute("data-cdel-selected", "true");
+        }
+      } else if (chatEl.hasAttribute("data-cdel-selected")) {
+        chatEl.removeAttribute("data-cdel-selected");
+      }
+
+      const row = getChatRow(chatEl);
+      if (row) {
+        if (row.getAttribute("data-cdel-row") !== "true") {
+          row.setAttribute("data-cdel-row", "true");
+        }
+        if (!row.querySelector(":scope > .cdel-open-pill")) {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "cdel-open-pill";
+          pill.textContent = "Open";
+          pill.title = "Open chat in this tab";
+          row.appendChild(pill);
+        }
+      }
+    });
+  }
+
+  function cleanupSidebarUI() {
+    document
+      .querySelectorAll('[data-cdel-item="true"]')
+      .forEach((el) => el.removeAttribute("data-cdel-item"));
+    document
+      .querySelectorAll('[data-cdel-selected="true"]')
+      .forEach((el) => el.removeAttribute("data-cdel-selected"));
+    document
+      .querySelectorAll('[data-cdel-row="true"]')
+      .forEach((el) => el.removeAttribute("data-cdel-row"));
+    document.querySelectorAll(".cdel-open-pill").forEach((el) => el.remove());
   }
 
   const observer = new MutationObserver(() => {
-    if (deleteMode && !isPurging) tagChatItems();
+    if (deleteMode && !isPurging) syncSidebarUI();
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
   // --- Delete 1 ChatGPT Conversation ---
   async function deleteChatGPTItem(chatEl) {
-    const row =
-      chatEl.closest('[role="group"][data-sidebar-cycle-item]') ||
-      chatEl.closest('[data-sidebar-archive-chatgpt-id]') ||
-      chatEl.closest('[role="group"]') ||
-      chatEl.closest("li");
-
+    const row = getChatRow(chatEl);
     if (!row) throw new Error("Row container not found");
 
     const menuBtn =
@@ -123,7 +177,7 @@
 
   // --- Sequential Rate-Limited Queue ---
   async function runPurgeQueue() {
-    const queue = Array.from(selectedChats);
+    const queue = Array.from(selectedHrefs.entries()); // [[href, title], ...]
     if (queue.length === 0) return;
 
     isPurging = true;
@@ -140,20 +194,19 @@
     for (let i = 0; i < total; i++) {
       if (abortPurge) break;
 
-      const chatEl = queue[i];
-      const title = chatEl.textContent.trim().slice(0, 26) || "Untitled";
-      setStatus(`Deleting: "${title}"...`);
+      const [href, title] = queue[i];
+      const shortTitle = title.slice(0, 26) || "Untitled";
+      setStatus(`Deleting: "${shortTitle}"...`);
 
       try {
-        if (!document.body.contains(chatEl)) {
-          throw new Error("Chat already removed from DOM");
-        }
+        const chatEl = findChatByHref(href);
+        if (!chatEl) throw new Error("Chat row not found in sidebar");
+
         await deleteChatGPTItem(chatEl);
-        selectedChats.delete(chatEl);
-        chatEl.removeAttribute("data-cdel-selected");
+        selectedHrefs.delete(href);
         deleted++;
       } catch (err) {
-        console.warn(`[cdel] Failed deleting "${title}":`, err);
+        console.warn(`[cdel] Failed deleting "${shortTitle}":`, err);
         failed++;
       }
 
@@ -183,8 +236,8 @@
       !wasAborted && failed === 0
     );
 
-    clearSelection(false); // keep progress bar visible after completion
-    tagChatItems();
+    clearSelection(false);
+    syncSidebarUI();
     updateToolbarUI();
 
     setStatus(
@@ -217,7 +270,7 @@
           <div id="cdel-progress-fill"></div>
         </div>
       </div>
-      <div id="cdel-status">Click chats in the sidebar to select them.</div>
+      <div id="cdel-status">Click to select • Hover "Open" to view.</div>
     `;
 
     document.body.appendChild(bar);
@@ -230,9 +283,10 @@
     document.getElementById("cdel-select-all-btn").addEventListener("click", () => {
       resetProgress();
       getChatItems().forEach((el) => {
-        selectedChats.add(el);
-        el.setAttribute("data-cdel-selected", "true");
+        const href = el.getAttribute("href");
+        if (href) selectedHrefs.set(href, el.textContent.trim());
       });
+      syncSidebarUI();
       updateToolbarUI();
     });
 
@@ -270,7 +324,7 @@
       selectAllBtn.disabled = true;
       clearBtn.disabled = true;
     } else {
-      const count = selectedChats.size;
+      const count = selectedHrefs.size;
       deleteBtn.textContent = `Delete (${count})`;
       deleteBtn.disabled = count === 0;
       selectAllBtn.disabled = false;
@@ -278,15 +332,15 @@
 
       setStatus(
         count === 0
-          ? "Click chats in the sidebar to select them."
+          ? 'Click to select • Hover "Open" to view.'
           : `${count} chat${count === 1 ? "" : "s"} selected.`
       );
     }
   }
 
   function clearSelection(shouldResetProgress = true) {
-    selectedChats.forEach((el) => el.removeAttribute("data-cdel-selected"));
-    selectedChats.clear();
+    selectedHrefs.clear();
+    syncSidebarUI();
     if (shouldResetProgress) resetProgress();
     updateToolbarUI();
   }
@@ -298,6 +352,22 @@
       if (!deleteMode || isPurging || !e.isTrusted) return;
       if (e.target.closest("#cdel-toolbar")) return;
 
+      // Handle hover "Open" pill click -> open chat normally in THIS tab
+      const openPill = e.target.closest(".cdel-open-pill");
+      if (openPill) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        const row = openPill.closest('[data-cdel-row="true"]');
+        const chatEl = row?.querySelector('a[href^="/c/"]');
+        if (chatEl) {
+          // Synthetic click (!isTrusted) bypasses our blocker and triggers ChatGPT's SPA router
+          chatEl.click();
+        }
+        return;
+      }
+
       const items = getChatItems();
       const clickedChat = items.find((el) => el === e.target || el.contains(e.target));
       if (!clickedChat) return;
@@ -306,24 +376,23 @@
       e.stopPropagation();
       e.stopImmediatePropagation();
 
-      // Ctrl + Click - peak at chat in a new tab without losing selection
-      if(e.ctrlKey || e.metaKey) {
-        if(clickedChat.href) {
-          window.open(clickedChat.href, "_blank", "noopener");
-        }
+      if (e.ctrlKey || e.metaKey) {
+        if (clickedChat.href) window.open(clickedChat.href, "_blank", "noopener");
         return;
       }
 
+      const href = clickedChat.getAttribute("href");
+      if (!href) return;
+
       resetProgress();
 
-      if (selectedChats.has(clickedChat)) {
-        selectedChats.delete(clickedChat);
-        clickedChat.removeAttribute("data-cdel-selected");
+      if (selectedHrefs.has(href)) {
+        selectedHrefs.delete(href);
       } else {
-        selectedChats.add(clickedChat);
-        clickedChat.setAttribute("data-cdel-selected", "true");
+        selectedHrefs.set(href, clickedChat.textContent.trim());
       }
 
+      syncSidebarUI();
       updateToolbarUI();
     },
     true
@@ -333,15 +402,13 @@
     deleteMode = enabled;
     if (enabled) {
       document.body.classList.add("cdel-active");
-      tagChatItems();
+      syncSidebarUI();
       createToolbar();
       updateToolbarUI();
     } else {
       document.body.classList.remove("cdel-active");
-      clearSelection(true);
-      document
-        .querySelectorAll('[data-cdel-item="true"]')
-        .forEach((el) => el.removeAttribute("data-cdel-item"));
+      selectedHrefs.clear();
+      cleanupSidebarUI();
       removeToolbar();
     }
   }
