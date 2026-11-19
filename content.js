@@ -80,11 +80,45 @@
     if (!confirmBtn) throw new Error("Confirm Delete button not found");
     simulateClick(confirmBtn);
 
-    // Wait up to 2s for React to remove the row from the sidebar
     const start = Date.now();
     while (document.body.contains(chatEl) && Date.now() - start < 2000) {
       await sleep(100);
     }
+  }
+
+  // --- Progress Bar Helpers ---
+  function updateProgress(processed, total, etaText = "", isDone = false) {
+    const wrap = document.getElementById("cdel-progress-wrap");
+    const countEl = document.getElementById("cdel-progress-count");
+    const etaEl = document.getElementById("cdel-progress-eta");
+    const fillEl = document.getElementById("cdel-progress-fill");
+    if (!wrap || !fillEl) return;
+
+    wrap.classList.add("visible");
+    const pct = total > 0 ? Math.round((processed / total) * 100) : 0;
+
+    countEl.textContent = `${processed} / ${total} (${pct}%)`;
+    etaEl.textContent = etaText;
+    fillEl.style.width = `${pct}%`;
+    fillEl.classList.toggle("done", isDone);
+  }
+
+  function resetProgress() {
+    const wrap = document.getElementById("cdel-progress-wrap");
+    const fillEl = document.getElementById("cdel-progress-fill");
+    if (wrap) wrap.classList.remove("visible");
+    if (fillEl) {
+      fillEl.style.width = "0%";
+      fillEl.classList.remove("done");
+    }
+  }
+
+  function formatEta(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    if (sec < 60) return `~${sec}s left`;
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `~${mins}m ${rem}s left`;
   }
 
   // --- Sequential Rate-Limited Queue ---
@@ -96,15 +130,19 @@
     abortPurge = false;
     updateToolbarUI();
 
+    const total = queue.length;
+    const startedAt = Date.now();
     let deleted = 0;
     let failed = 0;
 
-    for (let i = 0; i < queue.length; i++) {
+    updateProgress(0, total, formatEta(total * 2200), false);
+
+    for (let i = 0; i < total; i++) {
       if (abortPurge) break;
 
       const chatEl = queue[i];
       const title = chatEl.textContent.trim().slice(0, 26) || "Untitled";
-      setStatus(`Deleting ${i + 1}/${queue.length}: "${title}"...`);
+      setStatus(`Deleting: "${title}"...`);
 
       try {
         if (!document.body.contains(chatEl)) {
@@ -119,10 +157,16 @@
         failed++;
       }
 
-      // Rate-limit cooldown between chats (1.5s - 2.1s)
-      if (i < queue.length - 1 && !abortPurge) {
+      const processed = i + 1;
+      const elapsed = Date.now() - startedAt;
+      const avgPerItem = elapsed / processed;
+      const remainingItems = total - processed;
+      const eta = remainingItems > 0 ? formatEta(avgPerItem * remainingItems) : "Finishing...";
+      updateProgress(processed, total, eta, false);
+
+      if (i < total - 1 && !abortPurge) {
         const waitMs = 1500 + Math.floor(Math.random() * 600);
-        setStatus(`Cooldown ${(waitMs / 1000).toFixed(1)}s (${deleted} deleted)...`);
+        setStatus(`Cooldown ${(waitMs / 1000).toFixed(1)}s...`);
         await sleep(waitMs);
       }
     }
@@ -130,7 +174,16 @@
     const wasAborted = abortPurge;
     isPurging = false;
     abortPurge = false;
-    clearSelection();
+
+    const processedTotal = deleted + failed;
+    updateProgress(
+      processedTotal,
+      total,
+      wasAborted ? "Stopped" : "Complete",
+      !wasAborted && failed === 0
+    );
+
+    clearSelection(false); // keep progress bar visible after completion
     tagChatItems();
     updateToolbarUI();
 
@@ -155,6 +208,15 @@
         <button id="cdel-clear-btn" class="cdel-btn-secondary" disabled>Clear</button>
         <button id="cdel-delete-btn" class="cdel-btn-danger" disabled>Delete (0)</button>
       </div>
+      <div id="cdel-progress-wrap">
+        <div class="cdel-progress-meta">
+          <span id="cdel-progress-count">0 / 0 (0%)</span>
+          <span id="cdel-progress-eta"></span>
+        </div>
+        <div class="cdel-progress-track">
+          <div id="cdel-progress-fill"></div>
+        </div>
+      </div>
       <div id="cdel-status">Click chats in the sidebar to select them.</div>
     `;
 
@@ -166,6 +228,7 @@
     });
 
     document.getElementById("cdel-select-all-btn").addEventListener("click", () => {
+      resetProgress();
       getChatItems().forEach((el) => {
         selectedChats.add(el);
         el.setAttribute("data-cdel-selected", "true");
@@ -173,7 +236,7 @@
       updateToolbarUI();
     });
 
-    document.getElementById("cdel-clear-btn").addEventListener("click", clearSelection);
+    document.getElementById("cdel-clear-btn").addEventListener("click", () => clearSelection(true));
 
     document.getElementById("cdel-delete-btn").addEventListener("click", () => {
       if (isPurging) {
@@ -221,9 +284,10 @@
     }
   }
 
-  function clearSelection() {
+  function clearSelection(shouldResetProgress = true) {
     selectedChats.forEach((el) => el.removeAttribute("data-cdel-selected"));
     selectedChats.clear();
+    if (shouldResetProgress) resetProgress();
     updateToolbarUI();
   }
 
@@ -241,6 +305,8 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+
+      resetProgress();
 
       if (selectedChats.has(clickedChat)) {
         selectedChats.delete(clickedChat);
@@ -264,7 +330,7 @@
       updateToolbarUI();
     } else {
       document.body.classList.remove("cdel-active");
-      clearSelection();
+      clearSelection(true);
       document
         .querySelectorAll('[data-cdel-item="true"]')
         .forEach((el) => el.removeAttribute("data-cdel-item"));

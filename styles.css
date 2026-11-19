@@ -13,10 +13,10 @@ body.cdel-active [data-cdel-item="true"]:hover {
 
 /* Floating Toolbar */
 #cdel-toolbar {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 999999;
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 999999 !important;
   background: #18181b;
   color: #f4f4f5;
   border: 1px solid #3f3f46;
@@ -68,4 +68,43 @@ body.cdel-active [data-cdel-item="true"]:hover {
 #cdel-status {
   font-size: 12px;
   color: #a1a1aa;
+}
+
+/* Progress Bar */
+#cdel-progress-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#cdel-progress-wrap.visible {
+  display: flex;
+}
+
+.cdel-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #d4d4d8;
+  font-variant-numeric: tabular-nums;
+}
+
+.cdel-progress-track {
+  width: 100%;
+  height: 7px;
+  background: #27272a;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+#cdel-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+#cdel-progress-fill.done {
+  background: linear-gradient(90deg, #22c55e, #4ade80);
 }
