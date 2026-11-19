@@ -306,6 +306,14 @@
       e.stopPropagation();
       e.stopImmediatePropagation();
 
+      // Ctrl + Click - peak at chat in a new tab without losing selection
+      if(e.ctrlKey || e.metaKey) {
+        if(clickedChat.href) {
+          window.open(clickedChat.href, "_blank", "noopener");
+        }
+        return;
+      }
+
       resetProgress();
 
       if (selectedChats.has(clickedChat)) {
