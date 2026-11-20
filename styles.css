@@ -47,7 +47,20 @@ body.cdel-active [data-cdel-item="true"]:hover {
   border-color: #a1a1aa !important;
 }
 
-/* Floating Toolbar (ChatGPT-native frosted dark theme) */
+/* Light theme "Open" pill */
+html[data-cdel-theme="light"] .cdel-open-pill {
+  color: #18181b !important;
+  background: #ffffff !important;
+  border: 1px solid #d4d4d8 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+}
+
+html[data-cdel-theme="light"] .cdel-open-pill:hover {
+  background: #f4f4f5 !important;
+  border-color: #a1a1aa !important;
+}
+
+/* Floating Toolbar (Dark default) */
 #cdel-toolbar {
   position: fixed !important;
   bottom: 24px;
@@ -65,9 +78,18 @@ body.cdel-active [data-cdel-item="true"]:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-width: 280px;
-  max-width: 340px;
+  width: max-content;
+  min-width: 264px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   user-select: none;
+}
+
+#cdel-toolbar .cdel-main-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
 }
 
 /* Bottom "Player" Dock Mode */
@@ -77,30 +99,34 @@ body.cdel-active [data-cdel-item="true"]:hover {
   top: auto !important;
   bottom: 18px !important;
   transform: translateX(-50%) !important;
-  min-width: min(640px, calc(100vw - 32px)) !important;
-  max-width: calc(100vw - 32px) !important;
   border-radius: 20px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   gap: 8px;
 }
 
 #cdel-toolbar.cdel-docked-bottom .cdel-main-row {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 #cdel-toolbar .cdel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  width: 100%;
   font-size: 12px;
   font-weight: 600;
   color: #d4d4d8;
   cursor: grab;
+}
+
+#cdel-toolbar.cdel-docked-bottom .cdel-header {
+  width: auto;
+  gap: 10px;
 }
 
 #cdel-toolbar .cdel-header:active {
@@ -111,6 +137,7 @@ body.cdel-active [data-cdel-item="true"]:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 #cdel-toolbar .cdel-grip {
@@ -123,21 +150,29 @@ body.cdel-active [data-cdel-item="true"]:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 #cdel-toolbar .cdel-controls {
   display: flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+#cdel-toolbar.cdel-docked-bottom .cdel-controls {
+  width: auto;
 }
 
 #cdel-toolbar button {
-  padding: 5px 11px;
+  padding: 6px 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
+  white-space: nowrap;
   cursor: pointer;
   color: #f4f4f5;
   transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
@@ -167,7 +202,7 @@ body.cdel-active [data-cdel-item="true"]:hover {
 
 #cdel-toolbar .cdel-btn-ghost {
   background: transparent;
-  padding: 3px 9px;
+  padding: 4px 10px;
   font-size: 11px;
   color: #a1a1aa;
 }
@@ -182,6 +217,10 @@ body.cdel-active [data-cdel-item="true"]:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+#cdel-status:empty {
+  display: none;
 }
 
 /* Progress Bar */
@@ -221,4 +260,53 @@ body.cdel-active [data-cdel-item="true"]:hover {
 
 #cdel-progress-fill.done {
   background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+/* Light Theme Overrides (ChatGPT Light / Desktop Light) */
+html[data-cdel-theme="light"] #cdel-toolbar {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0d0d0d;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-header {
+  color: #18181b;
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-grip {
+  color: #a1a1aa;
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-btn-secondary {
+  background: #f4f4f5;
+  color: #18181b;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-btn-secondary:hover:not(:disabled) {
+  background: #e4e4e7;
+  border-color: rgba(0, 0, 0, 0.22);
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-btn-ghost {
+  color: #52525b;
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+html[data-cdel-theme="light"] #cdel-toolbar .cdel-btn-ghost:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+  color: #0d0d0d;
+}
+
+html[data-cdel-theme="light"] #cdel-status {
+  color: #52525b;
+}
+
+html[data-cdel-theme="light"] .cdel-progress-meta {
+  color: #3f3f46;
+}
+
+html[data-cdel-theme="light"] .cdel-progress-track {
+  background: rgba(0, 0, 0, 0.08);
 }

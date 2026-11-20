@@ -17,7 +17,7 @@
       width: 100%;
       padding: 9px;
       border: none;
-      border-radius: 6px;
+      border-radius: 999px;
       background: #ef4444;
       color: #fff;
       font-weight: 600;
@@ -27,6 +27,12 @@
     button:hover { background: #dc2626; }
     button.active { background: #3f3f46; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (prefers-color-scheme: light) {
+      body { background: #ffffff; color: #0d0d0d; }
+      p { color: #52525b; }
+      button.active { background: #e4e4e7; color: #18181b; }
+    }
   </style>
 </head>
 <body>

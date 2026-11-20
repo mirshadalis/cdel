@@ -3,8 +3,61 @@
   let isPurging = false;
   let abortPurge = false;
 
-  // Map<href, title> so selections survive React sidebar re-renders when previewing chats
   const selectedHrefs = new Map();
+
+  // --- Theme Detection (ChatGPT theme first, OS theme fallback) ---
+  const osDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function detectTheme() {
+    const root = document.documentElement;
+    const cls = root.classList;
+    const bodyCls = document.body?.classList;
+    const dataTheme = root.getAttribute("data-theme") || document.body?.getAttribute("data-theme");
+    const inlineScheme = root.style.colorScheme;
+    const computedScheme = getComputedStyle(root).colorScheme;
+
+    if (
+      cls.contains("dark") ||
+      bodyCls?.contains("dark") ||
+      dataTheme === "dark" ||
+      inlineScheme === "dark" ||
+      computedScheme === "dark"
+    ) {
+      return "dark";
+    }
+
+    if (
+      cls.contains("light") ||
+      bodyCls?.contains("light") ||
+      dataTheme === "light" ||
+      inlineScheme === "light" ||
+      computedScheme === "light"
+    ) {
+      return "light";
+    }
+
+    return osDarkQuery.matches ? "dark" : "light";
+  }
+
+  function applyTheme() {
+    if (!deleteMode) return;
+    const theme = detectTheme();
+    if (document.documentElement.getAttribute("data-cdel-theme") !== theme) {
+      document.documentElement.setAttribute("data-cdel-theme", theme);
+    }
+  }
+
+  const themeObserver = new MutationObserver(() => {
+    if (deleteMode) applyTheme();
+  });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-theme"]
+  });
+
+  osDarkQuery.addEventListener("change", () => {
+    if (deleteMode) applyTheme();
+  });
 
   // --- Helpers ---
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,7 +104,6 @@
     return getChatItems().find((el) => el.getAttribute("href") === href) || null;
   }
 
-  // Tag items, sync selected highlights, and inject hover "Open" pills
   function syncSidebarUI() {
     if (!deleteMode) return;
 
@@ -377,7 +429,7 @@
           <div id="cdel-progress-fill"></div>
         </div>
       </div>
-      <div id="cdel-status">Click to select • Hover "Open" to view.</div>
+      <div id="cdel-status"></div>
     `;
 
     document.body.appendChild(bar);
@@ -437,12 +489,7 @@
       deleteBtn.disabled = count === 0;
       selectAllBtn.disabled = false;
       clearBtn.disabled = count === 0;
-
-      setStatus(
-        count === 0
-          ? 'Click to select • Hover "Open" to view.'
-          : `${count} chat${count === 1 ? "" : "s"} selected.`
-      );
+      setStatus("");
     }
   }
 
@@ -460,7 +507,6 @@
       if (!deleteMode || isPurging || !e.isTrusted) return;
       if (e.target.closest("#cdel-toolbar")) return;
 
-      // Handle hover "Open" pill click -> open chat normally in THIS tab
       const openPill = e.target.closest(".cdel-open-pill");
       if (openPill) {
         e.preventDefault();
@@ -508,11 +554,13 @@
   function setDeleteMode(enabled) {
     deleteMode = enabled;
     if (enabled) {
+      applyTheme();
       document.body.classList.add("cdel-active");
       syncSidebarUI();
       createToolbar();
       updateToolbarUI();
     } else {
+      document.documentElement.removeAttribute("data-cdel-theme");
       document.body.classList.remove("cdel-active");
       selectedHrefs.clear();
       cleanupSidebarUI();
