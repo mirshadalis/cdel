@@ -9,7 +9,7 @@
   let isPainting = false;
   let didDragPaint = false;
   let suppressNextClick = false;
-  let paintTargetState = true; // true = select, false = deselect
+  let paintTargetState = true;
   let paintStartY = 0;
   let paintStartHref = null;
   let lastPaintIndex = -1;
@@ -526,24 +526,37 @@
     updateToolbarUI();
   }
 
-  // --- Drag-to-Select (Paint) Handlers ---
-  document.addEventListener(
-    "mousedown",
-    (e) => {
-      if (!deleteMode || isPurging || !e.isTrusted || e.button !== 0) return;
-      if (e.target.closest("#cdel-toolbar") || e.target.closest(".cdel-open-pill")) return;
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // --- Block native ChatGPT rename / drag-reorder listeners on chat rows ---
+  function blockNativeRowInteraction(e) {
+    if (!deleteMode || isPurging || !e.isTrusted) return false;
+    if (e.target.closest("#cdel-toolbar") || e.target.closest(".cdel-open-pill")) return false;
+    const chatEl = findChatFromTarget(e.target);
+    if (!chatEl) return false;
 
-      const chatEl = findChatFromTarget(e.target);
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    return chatEl;
+  }
+
+  ["mousedown", "dblclick", "dragstart"].forEach((evtName) => {
+    document.addEventListener(evtName, blockNativeRowInteraction, true);
+  });
+
+  // --- Drag-to-Select (Paint) via Pointer Events ---
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      const chatEl = blockNativeRowInteraction(e);
       if (!chatEl) return;
 
-      // Prevent native link drag / text selection so dragging down feels smooth
-      e.preventDefault();
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 
-      const items = getChatItems();
       const href = chatEl.getAttribute("href");
       if (!href) return;
 
+      const items = getChatItems();
       isPainting = true;
       didDragPaint = false;
       paintStartY = e.clientY;
@@ -555,9 +568,13 @@
   );
 
   document.addEventListener(
-    "mousemove",
+    "pointermove",
     (e) => {
       if (!isPainting || !deleteMode || isPurging) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
 
       const elUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
       const chatEl = findChatFromTarget(elUnderCursor);
@@ -573,14 +590,12 @@
       if (!didDragPaint && (currentHref !== paintStartHref || movedEnough)) {
         didDragPaint = true;
         resetProgress();
-        // Paint the starting item too
         const startEl = findChatByHref(paintStartHref);
         if (startEl) setChatSelected(startEl, paintTargetState);
       }
 
       if (!didDragPaint) return;
 
-      // Interpolate between lastPaintIndex and currentIndex so fast drags don't skip chats
       const from = lastPaintIndex === -1 ? currentIndex : Math.min(lastPaintIndex, currentIndex);
       const to = lastPaintIndex === -1 ? currentIndex : Math.max(lastPaintIndex, currentIndex);
 
@@ -597,15 +612,20 @@
   );
 
   document.addEventListener(
-    "mouseup",
-    () => {
+    "pointerup",
+    (e) => {
       if (!isPainting) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
       if (didDragPaint) {
         suppressNextClick = true;
         setTimeout(() => {
           suppressNextClick = false;
         }, 60);
       }
+
       isPainting = false;
       didDragPaint = false;
       paintStartHref = null;
@@ -661,7 +681,6 @@
 
       resetProgress();
 
-      // Shift+Click range select from last clicked chat
       if (e.shiftKey && lastClickedHref) {
         const startIdx = items.findIndex((el) => el.getAttribute("href") === lastClickedHref);
         const endIdx = items.indexOf(clickedChat);
