@@ -3,6 +3,10 @@ body.cdel-active [data-cdel-item="true"]:hover {
   outline-offset: -1px !important;
   cursor: crosshair !important;
 }
+body.cdel-active [data-cdel-row="true"] {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
 
 [data-cdel-selected="true"] {
   outline: 2px solid #ef4444 !important;

@@ -5,6 +5,16 @@
 
   const selectedHrefs = new Map();
 
+  // --- Drag-to-Select (Paint) & Shift-Range State ---
+  let isPainting = false;
+  let didDragPaint = false;
+  let suppressNextClick = false;
+  let paintTargetState = true; // true = select, false = deselect
+  let paintStartY = 0;
+  let paintStartHref = null;
+  let lastPaintIndex = -1;
+  let lastClickedHref = null;
+
   // --- Theme Detection (ChatGPT theme first, OS theme fallback) ---
   const osDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -102,6 +112,24 @@
 
   function findChatByHref(href) {
     return getChatItems().find((el) => el.getAttribute("href") === href) || null;
+  }
+
+  function findChatFromTarget(target) {
+    if (!target || typeof target.closest !== "function") return null;
+    const direct = target.closest('nav a[href^="/c/"]');
+    if (direct) return direct;
+    const row = target.closest('[data-cdel-row="true"]');
+    return row ? row.querySelector('a[href^="/c/"]') : null;
+  }
+
+  function setChatSelected(chatEl, shouldSelect) {
+    const href = chatEl?.getAttribute("href");
+    if (!href) return;
+    if (shouldSelect) {
+      selectedHrefs.set(href, chatEl.textContent.trim());
+    } else {
+      selectedHrefs.delete(href);
+    }
   }
 
   function syncSidebarUI() {
@@ -442,10 +470,7 @@
 
     document.getElementById("cdel-select-all-btn").addEventListener("click", () => {
       resetProgress();
-      getChatItems().forEach((el) => {
-        const href = el.getAttribute("href");
-        if (href) selectedHrefs.set(href, el.textContent.trim());
-      });
+      getChatItems().forEach((el) => setChatSelected(el, true));
       syncSidebarUI();
       updateToolbarUI();
     });
@@ -495,10 +520,99 @@
 
   function clearSelection(shouldResetProgress = true) {
     selectedHrefs.clear();
+    lastClickedHref = null;
     syncSidebarUI();
     if (shouldResetProgress) resetProgress();
     updateToolbarUI();
   }
+
+  // --- Drag-to-Select (Paint) Handlers ---
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (!deleteMode || isPurging || !e.isTrusted || e.button !== 0) return;
+      if (e.target.closest("#cdel-toolbar") || e.target.closest(".cdel-open-pill")) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+      const chatEl = findChatFromTarget(e.target);
+      if (!chatEl) return;
+
+      // Prevent native link drag / text selection so dragging down feels smooth
+      e.preventDefault();
+
+      const items = getChatItems();
+      const href = chatEl.getAttribute("href");
+      if (!href) return;
+
+      isPainting = true;
+      didDragPaint = false;
+      paintStartY = e.clientY;
+      paintStartHref = href;
+      paintTargetState = !selectedHrefs.has(href);
+      lastPaintIndex = items.indexOf(chatEl);
+    },
+    true
+  );
+
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!isPainting || !deleteMode || isPurging) return;
+
+      const elUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
+      const chatEl = findChatFromTarget(elUnderCursor);
+      if (!chatEl) return;
+
+      const items = getChatItems();
+      const currentIndex = items.indexOf(chatEl);
+      if (currentIndex === -1) return;
+
+      const currentHref = chatEl.getAttribute("href");
+      const movedEnough = Math.abs(e.clientY - paintStartY) > 6;
+
+      if (!didDragPaint && (currentHref !== paintStartHref || movedEnough)) {
+        didDragPaint = true;
+        resetProgress();
+        // Paint the starting item too
+        const startEl = findChatByHref(paintStartHref);
+        if (startEl) setChatSelected(startEl, paintTargetState);
+      }
+
+      if (!didDragPaint) return;
+
+      // Interpolate between lastPaintIndex and currentIndex so fast drags don't skip chats
+      const from = lastPaintIndex === -1 ? currentIndex : Math.min(lastPaintIndex, currentIndex);
+      const to = lastPaintIndex === -1 ? currentIndex : Math.max(lastPaintIndex, currentIndex);
+
+      for (let i = from; i <= to; i++) {
+        setChatSelected(items[i], paintTargetState);
+      }
+
+      lastPaintIndex = currentIndex;
+      lastClickedHref = currentHref;
+      syncSidebarUI();
+      updateToolbarUI();
+    },
+    true
+  );
+
+  document.addEventListener(
+    "mouseup",
+    () => {
+      if (!isPainting) return;
+      if (didDragPaint) {
+        suppressNextClick = true;
+        setTimeout(() => {
+          suppressNextClick = false;
+        }, 60);
+      }
+      isPainting = false;
+      didDragPaint = false;
+      paintStartHref = null;
+      lastPaintIndex = -1;
+    },
+    true
+  );
 
   // --- Capture-phase click handler ---
   document.addEventListener(
@@ -506,6 +620,14 @@
     (e) => {
       if (!deleteMode || isPurging || !e.isTrusted) return;
       if (e.target.closest("#cdel-toolbar")) return;
+
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
 
       const openPill = e.target.closest(".cdel-open-pill");
       if (openPill) {
@@ -539,11 +661,26 @@
 
       resetProgress();
 
-      if (selectedHrefs.has(href)) {
-        selectedHrefs.delete(href);
-      } else {
-        selectedHrefs.set(href, clickedChat.textContent.trim());
+      // Shift+Click range select from last clicked chat
+      if (e.shiftKey && lastClickedHref) {
+        const startIdx = items.findIndex((el) => el.getAttribute("href") === lastClickedHref);
+        const endIdx = items.indexOf(clickedChat);
+        if (startIdx !== -1 && endIdx !== -1) {
+          const from = Math.min(startIdx, endIdx);
+          const to = Math.max(startIdx, endIdx);
+          for (let i = from; i <= to; i++) {
+            setChatSelected(items[i], true);
+          }
+          lastClickedHref = href;
+          syncSidebarUI();
+          updateToolbarUI();
+          return;
+        }
       }
+
+      const nextState = !selectedHrefs.has(href);
+      setChatSelected(clickedChat, nextState);
+      lastClickedHref = href;
 
       syncSidebarUI();
       updateToolbarUI();
@@ -560,9 +697,12 @@
       createToolbar();
       updateToolbarUI();
     } else {
+      isPainting = false;
+      didDragPaint = false;
       document.documentElement.removeAttribute("data-cdel-theme");
       document.body.classList.remove("cdel-active");
       selectedHrefs.clear();
+      lastClickedHref = null;
       cleanupSidebarUI();
       removeToolbar();
     }
