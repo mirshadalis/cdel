@@ -220,7 +220,7 @@
     }
   }
 
-  // --- Progress Bar Helpers ---
+  // --- Progress Bar & Live Countdown Helpers ---
   function updateProgress(processed, total, etaText = "", isDone = false) {
     const wrap = document.getElementById("cdel-progress-wrap");
     const countEl = document.getElementById("cdel-progress-count");
@@ -247,12 +247,11 @@
     }
   }
 
-  function formatEta(ms) {
-    const sec = Math.max(0, Math.ceil(ms / 1000));
-    if (sec < 60) return `~${sec}s left`;
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    return `~${mins}m ${rem}s left`;
+  function formatCountdown(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${mins}:${String(rem).padStart(2, "0")}`;
   }
 
   // --- Sequential Rate-Limited Queue ---
@@ -265,14 +264,58 @@
     updateToolbarUI();
 
     const total = queue.length;
-    const startedAt = Date.now();
+    const BASE_COOLDOWN = 1500;
+    const AVG_JITTER = 300;
+    const AVG_COOLDOWN = BASE_COOLDOWN + AVG_JITTER;
+
+    let avgDeleteMs = 650;
     let deleted = 0;
     let failed = 0;
+    let processed = 0;
 
-    updateProgress(0, total, formatEta(total * 2200), false);
+    let currentIndex = 0;
+    let phase = "deleting";
+    let phaseStartedAt = Date.now();
+    let cooldownEndAt = 0;
+    let lastShownSec = Infinity;
+
+    function computeRemainingSec() {
+      const now = Date.now();
+      let ms = 0;
+      const futureItems = Math.max(0, total - 1 - currentIndex);
+
+      if (phase === "deleting") {
+        const currentDeleteLeft = Math.max(150, avgDeleteMs - (now - phaseStartedAt));
+        ms = currentDeleteLeft + futureItems * avgDeleteMs + futureItems * AVG_COOLDOWN;
+      } else {
+        const currentCooldownLeft = Math.max(0, cooldownEndAt - now);
+        const futureCooldowns = Math.max(0, futureItems - 1) * AVG_COOLDOWN;
+        ms = currentCooldownLeft + futureItems * avgDeleteMs + futureCooldowns;
+      }
+
+      const rawSec = Math.max(0, Math.ceil(ms / 1000));
+      if (rawSec <= lastShownSec || rawSec > lastShownSec + 3) {
+        lastShownSec = rawSec;
+      }
+      return lastShownSec;
+    }
+
+    updateProgress(0, total, formatCountdown(computeRemainingSec()), false);
+
+    const ticker = setInterval(() => {
+      if (!isPurging || abortPurge) return;
+      const etaEl = document.getElementById("cdel-progress-eta");
+      if (etaEl) {
+        etaEl.textContent = formatCountdown(computeRemainingSec());
+      }
+    }, 200);
 
     for (let i = 0; i < total; i++) {
       if (abortPurge) break;
+
+      currentIndex = i;
+      phase = "deleting";
+      phaseStartedAt = Date.now();
 
       const [href, title] = queue[i];
       const shortTitle = title.slice(0, 26) || "Untitled";
@@ -290,19 +333,22 @@
         failed++;
       }
 
-      const processed = i + 1;
-      const elapsed = Date.now() - startedAt;
-      const avgPerItem = elapsed / processed;
-      const remainingItems = total - processed;
-      const eta = remainingItems > 0 ? formatEta(avgPerItem * remainingItems) : "Finishing...";
-      updateProgress(processed, total, eta, false);
+      const actualDeleteMs = Date.now() - phaseStartedAt;
+      avgDeleteMs = Math.round(avgDeleteMs * 0.65 + Math.min(actualDeleteMs, 2500) * 0.35);
+
+      processed = i + 1;
+      updateProgress(processed, total, formatCountdown(computeRemainingSec()), false);
 
       if (i < total - 1 && !abortPurge) {
-        const waitMs = 1500 + Math.floor(Math.random() * 600);
+        const waitMs = BASE_COOLDOWN + Math.floor(Math.random() * (AVG_JITTER * 2));
+        phase = "cooldown";
+        cooldownEndAt = Date.now() + waitMs;
         setStatus(`Cooldown ${(waitMs / 1000).toFixed(1)}s...`);
         await sleep(waitMs);
       }
     }
+
+    clearInterval(ticker);
 
     const wasAborted = abortPurge;
     isPurging = false;
@@ -312,7 +358,7 @@
     updateProgress(
       processedTotal,
       total,
-      wasAborted ? "Stopped" : "Complete",
+      wasAborted ? "Stopped" : "0:00 • Complete",
       !wasAborted && failed === 0
     );
 
